@@ -10,8 +10,8 @@ def get_spark_session(app_name="DataChallenge"):
         .appName(app_name) \
         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension") \
         .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog") \
-        .config("spark.sql.warehouse.dir", "./spark-warehouse")
-    
+        .config("spark.sql.warehouse.dir", "./spark-warehouse")\
+        .config("spark.ui.enabled", "false")
     # Configure Spark with Delta packages
     spark = configure_spark_with_delta_pip(builder).getOrCreate()
     
