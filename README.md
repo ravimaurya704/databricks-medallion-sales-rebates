@@ -60,16 +60,6 @@ A PDF or Slide Deck (Max 5 slides) addressed to the **Head of Sales**.
 * Explain your architectural choices and why you chose them.
 * How could the POC be improved upon? How would you further develop the solution if given more time?
 
-## 🚀 How to Start the Challenge
-1.  Create a repository using the **[til-ie-data-challenge-template](https://github.com/TIL-HC/til-ie-data-challenge-template)**.
-2.  Name the repository **til-ie-data-challenge-[first name]-[last name]** and make sure it's **private**.
-3.  Click the **Code** button (green) in GitHub.
-4.  Select the **Codespaces** tab.
-5.  Click **Create codespace on main**.
-6.  Wait for the environment to build (approx. 2 mins).
-7.  **Step 1:** Write your Azure download script.
-8.  **Step 2:** Build your Spark solution.
-
 ### 💻 Using Terminal
 You can also run standard python scripts in the terminal:
 ```bash
