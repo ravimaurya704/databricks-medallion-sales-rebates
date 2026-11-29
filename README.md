@@ -1,72 +1,82 @@
-# Data Engineering Challenge
+# Retail Sales & Rebates Lakehouse
 
-## 🏢 The Client Scenario
-Your client is a large retail company. They are currently struggling to reconcile their **Sales** data with their **Rebates** data. The Head of Sales is concerned about data quality and needs a reliable view of performance.
+A PySpark and Delta Lake pipeline that reconciles retail **sales** with **rebates**
+and produces a trusted net revenue view per region, using a Bronze / Silver / Gold
+(medallion) architecture.
 
-They have provided two raw datasets but are unable to match them up accurately to calculate the true net revenue per region.
+## Problem
+Sales and rebate data came from separate systems and did not match. Data quality issues
+(impossible amounts, negative quantities, rebates linked to bad sales, inconsistent
+country and customer values) made net revenue unreliable.
+This project cleans, reconciles and models the data into a star schema for analysis.
 
-## 🎯 The Objective
-You have been asked to deliver a Proof of Concept (POC) pipeline. 
-Your goal is to demonstrate **Databricks Data Engineering best practices** to turn raw files into a reliable data product.
+## Architecture
 
-You must:
-1.  **Ingest** the raw sales and rebate data from the cloud.
-2.  **Process** the data to handle quality issues and reconcile the datasets.
-3.  **Model** the final output for business consumption (e.g., a Star Schema or Dimensional Model).
-4.  **Analyze** the data to generate key insights.
-5.  **Present** the key findings back to the Head of Sales.
+Raw CSV -> Bronze -> Silver -> Gold (star schema) -> Analysis
 
-## 🛠️ Technical Requirements
-* **Language:** Python / PySpark.
-* **Storage:** Delta Lake.
-* **Format:** You may use Python Scripts (`.py`) or Jupyter Notebooks (`.ipynb`).
-* **Architecture:** We expect you to design a medallion architecture that reflects industry standards for scalability and data quality.
+| Layer  | What it does |
+|--------|--------------|
+| Raw    | CSV files downloaded from cloud storage with the Azure Blob SDK |
+| Bronze | Incremental, append-only load of the raw files into Delta, with metadata columns and a control table of loaded files |
+| Silver | Cleaning, validation, deduplication, quarantine of bad records, and sales-rebate reconciliation |
+| Gold   | Star schema: `fact_sales`, `dim_sales_rep`, `dim_customer`, `dim_product`, `dim_date`, `dim_country`, `fx_rates` |
 
-## 📂 The Data
-The raw data is hosted in **Azure Blob Storage**. To access it, you must use the **Azure Blob Storage SDK** for Python (pre-installed in this environment).
+## Key design decisions
+- **Incremental Bronze with a control table:** only new files are loaded, and reruns are safe.
+- **Quarantine instead of delete:** bad records go to `*_quarantine` tables with the reason, so nothing is lost.
+- **Outlier rule:** IQR on log10(sale amount) to catch impossible amounts.
+- **Reconciliation in Silver only:** one place where sales and rebates are joined.
+- **Star schema in Gold:** simple joins and fast queries for BI tools.
 
-**⚠️ Important Workflow Note:**
-This environment is designed for a **two-step ingestion process**:
-1.  **Download:** Write a standard Python script to authenticate with Azure and download the raw CSV files to your local Codespace storage (e.g., `src/data/raw/`).
-2.  **Process:** Use PySpark to read the downloaded local files and write them to your Delta Lake Bronze layer.
+## Data quality issues handled
+- Impossible sale amounts (outliers)
+- Negative quantities
+- Rebates linked to quarantined sales
+- Rebates larger than the sale (flagged, not removed)
+- Inconsistent customer names and country codes
 
-### Connection Details
-* **Account Name:** `sttiliedatachallenge`
-* **Container Name:** `til-ie-data-challenge`
-* **SAS Token:** The shared access token will have been provided by email.
-   *(Note: This token provides Read and List permissions only)*
-* **File Structure:** The container has two virtual folders: `sales/` and `rebates/`.
+## Project structure
+```
+src/
+  ingest.py   # download raw CSVs from Azure Blob Storage
+  bronze.py   # raw -> Bronze Delta
+  silver.py   # clean, quarantine, reconcile
+  gold.py     # star schema
+  utils.py    # Spark session helper
+Final_Analysis.ipynb   # insights on the Gold tables
+```
 
-## 📝 Deliverables
-You have full autonomy over the project structure. Your submission must include:
-
-### 1. Ingestion Script
-A Python script (using `azure-storage-blob`) that connects to the cloud container, lists the files, and downloads them to your local environment.
-
-### 2. The Pipeline Code (`src/`)
-A PySpark pipeline that takes the data from the local raw folder to final analytical tables. 
-
-### 3. Analysis Script/Notebook
-A script or notebook that queries your final data model to find:
-* Total Sales vs. Total Rebates by Region.
-* Top Performing Sales Reps.
-* Any other interesting insights you can identify.
-* Any data quality issues found.
-
-### 4. Presentation
-A PDF or Slide Deck (Max 5 slides) addressed to the **Head of Sales**.
-* Summarize key insights.
-* Highlight data quality issues encountered.
-* Explain your architectural choices and why you chose them.
-* How could the POC be improved upon? How would you further develop the solution if given more time?
-
-### 💻 Using Terminal
-You can also run standard python scripts in the terminal:
+## How to run
 ```bash
-python src/your_script_name.py
+pip install -r requirements.txt
+cp .env.example .env        # add your own storage details
+python src/ingest.py
+python src/bronze.py
+python src/silver.py
+python src/gold.py
+```
+Then open `Final_Analysis.ipynb`.
 
-### 📓 Using Jupyter Notebooks
-If you prefer to work in Notebooks:
-1.  Create a file with the `.ipynb` extension inside the `src/` folder.
-2.  When you run the first cell, VS Code will ask you to **Select Kernel**.
-3.  Choose **Python Environments...** -> **Python 3.10.x**.
+> **Data is not included.** The source data was provided privately and is not
+> published in this repo. To run the pipeline, point `.env` at your own CSV
+> files with the same layout (`sales/` and `rebates/`), or use a small sample
+> of your own data.
+
+## Results (analysis notebook)
+- Total sales vs total rebates and net revenue by region
+- Top performing sales reps
+- Data quality findings and their impact on net revenue
+
+## Possible improvements
+- Upsert (MERGE) in Silver and Gold instead of overwrite
+- Dynamic FX rate table (for example from ECB daily rates) instead of one fixed rate
+- Unit tests and data quality checks as code
+- Orchestration (Databricks Workflows or Airflow) and CI
+- Table registration in a catalog (Unity Catalog)
+
+## Tech stack
+Python, PySpark, Delta Lake, Azure Blob Storage SDK, Jupyter
+
+## Author
+Ravi Maurya, Data Engineer / Senior Data Analyst
+[LinkedIn](<https://www.linkedin.com/in/ravimaurya704/>) | [Email](mailto:ravimaurya704@gmail.com)
